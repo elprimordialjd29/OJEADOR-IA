@@ -9,6 +9,8 @@ import {
   type Interpretacion,
   type Providencia,
 } from "@/lib/consulta";
+import { patron, sentido, terminosDe } from "@/lib/resumen";
+import Lector from "./Lector";
 
 const BACKEND = "https://buscadorjurisprudenciabackend.cortesuprema.gov.co";
 const DIAS_NUEVA = 30;
@@ -36,7 +38,10 @@ interface Mensaje {
   catalogo?: Providencia[];
   vivo?: BloqueVivo;
   consultaVivo?: string;
+  terminos?: string[]; // palabras de la pregunta, para resaltar y resumir
 }
+
+type Abrir = (p: Providencia, terminos: string[]) => void;
 
 const SUGERENCIAS = [
   "Tutelas contra Mallamas en 2024",
@@ -56,14 +61,6 @@ const capital = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase() : "")
 
 const esNueva = (p: Providencia) =>
   !!p.agregado && Date.now() - new Date(`${p.agregado}T12:00:00`).getTime() < DIAS_NUEVA * 864e5;
-
-// Sección de la providencia de donde viene el fragmento que entrega OJEADOR.
-const ORIGEN: Record<string, string> = {
-  antecedentes: "Antecedentes (hechos del caso)",
-  consideraciones: "Consideraciones de la Corte",
-  resolutivo: "Parte resolutiva",
-  texto_providencia: "Fragmento de la providencia",
-};
 
 const nombreCorto = (c: string) => {
   const s = c.replace(/ \(.*\)$/, "").replace(/^Relacionadas: /, "");
@@ -86,15 +83,32 @@ function descargarCsv(filas: Providencia[], nombre: string) {
   URL.revokeObjectURL(a.href);
 }
 
-function Tarjeta({ p }: { p: Providencia }) {
-  const [abierta, setAbierta] = useState(false);
+function resaltar(texto: string, re: RegExp | null) {
+  if (!re) return texto;
+  const out: React.ReactNode[] = [];
+  let ultimo = 0;
+  re.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(texto))) {
+    if (m.index > ultimo) out.push(texto.slice(ultimo, m.index));
+    out.push(<mark key={m.index}>{m[0]}</mark>);
+    ultimo = m.index + m[0].length;
+  }
+  out.push(texto.slice(ultimo));
+  return out;
+}
+
+function Tarjeta({ p, re, terminos, onAbrir }: { p: Providencia; re: RegExp | null; terminos: string[]; onAbrir: Abrir }) {
   const clase = capital(p.clase ?? p.clase_actuacion ?? "");
+  const s = sentido(p.decision, p.resuelve);
+  const abrir = () => onAbrir(p, terminos);
   return (
     <article className="prov">
       <div className="prov-cab">
-        <a className="prov-num" href={pdf(p.ubicacion)} target="_blank" rel="noopener noreferrer" title="Abrir el PDF oficial">
+        <button className="prov-num" onClick={abrir} title="Leer y resumir">
           {p.numerador}
-        </a>
+        </button>
+        {s && <span className={`sentido sentido-${s.tono}`}>{s.etiqueta}</span>}
         {esNueva(p) && <span className="sello-nueva">Nueva</span>}
         <time className="prov-fecha" dateTime={p.fecha}>
           {fechaCorta(p.fecha)}
@@ -105,66 +119,15 @@ function Tarjeta({ p }: { p: Providencia }) {
         <span>{clase || capital(p.tipo)}</span>
         {p.ponente && <span className="prov-ponente">{p.ponente.replace(/^DRA? /, "")}</span>}
       </p>
-      {p.fragmento && !abierta && (
-        <blockquote className="prov-cita" onClick={() => setAbierta(true)}>
-          {p.fragmento}
+      {p.tema && <p className="prov-tema">{p.tema.split(">>").map((t) => capital(t.trim())).join(" › ")}</p>}
+      {p.fragmento && (
+        <blockquote className="prov-cita" onClick={abrir}>
+          {resaltar(p.fragmento, re)}
         </blockquote>
       )}
-      {abierta && (
-        <dl className="ficha" id={`ficha-${p.id ?? p.numerador}`}>
-          {p.decision && (
-            <div>
-              <dt>Decisión</dt>
-              <dd>{capital(p.decision)}</dd>
-            </div>
-          )}
-          {p.tema && (
-            <div>
-              <dt>Tema</dt>
-              <dd>{p.tema.split(">>").map((t) => capital(t.trim())).join(" › ")}</dd>
-            </div>
-          )}
-          {p.fragmento && (
-            <div>
-              <dt>{ORIGEN[p.origen ?? ""] ?? "Fragmento"}</dt>
-              <dd className="serif">{p.fragmento}</dd>
-            </div>
-          )}
-          {(p.resuelve ?? "").replace(/[.…\s]+$/, "").length > 40 && p.origen !== "resolutivo" && (
-            <div>
-              <dt>Lo que resolvió la Corte</dt>
-              <dd className="serif">{p.resuelve}</dd>
-            </div>
-          )}
-          {!!p.normas?.length && (
-            <div>
-              <dt>Normas citadas</dt>
-              <dd>
-                <ul>
-                  {p.normas.map((n) => (
-                    <li key={n}>{n}</li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
-          )}
-          {(p.cui || p.radicado_cui) && (
-            <div>
-              <dt>Radicado</dt>
-              <dd>{p.cui || p.radicado_cui}</dd>
-            </div>
-          )}
-        </dl>
-      )}
       <div className="prov-pie">
-        <button
-          type="button"
-          className="prov-ver"
-          aria-expanded={abierta}
-          aria-controls={`ficha-${p.id ?? p.numerador}`}
-          onClick={() => setAbierta(!abierta)}
-        >
-          {abierta ? "Ocultar resumen" : "Ver resumen"}
+        <button type="button" className="btn-leer" onClick={abrir}>
+          Leer y resumir
         </button>
         {(p.categorias ?? []).map((c) => (
           <span key={c} className="etiqueta">
@@ -172,20 +135,25 @@ function Tarjeta({ p }: { p: Providencia }) {
           </span>
         ))}
         <a className="prov-pdf" href={pdf(p.ubicacion)} target="_blank" rel="noopener noreferrer">
-          Abrir PDF
+          PDF
         </a>
       </div>
     </article>
   );
 }
 
-function Lista({ items, paso = 6 }: { items: Providencia[]; paso?: number }) {
+function unirTerminos(ts: string[]): RegExp | null {
+  return ts.length ? new RegExp(ts.map((t) => patron(t).source).join("|"), "giu") : null;
+}
+
+function Lista({ items, paso = 6, terminos = [], onAbrir }: { items: Providencia[]; paso?: number; terminos?: string[]; onAbrir: Abrir }) {
   const [n, setN] = useState(paso);
+  const re = useMemo(() => unirTerminos(terminos), [terminos]);
   return (
     <>
       <div className="lista">
         {items.slice(0, n).map((p, i) => (
-          <Tarjeta key={`${p.id ?? p.numerador}-${i}`} p={p} />
+          <Tarjeta key={`${p.id ?? p.numerador}-${i}`} p={p} re={re} terminos={terminos} onAbrir={onAbrir} />
         ))}
       </div>
       {n < items.length && (
@@ -197,15 +165,44 @@ function Lista({ items, paso = 6 }: { items: Providencia[]; paso?: number }) {
   );
 }
 
-function RespuestaBot({ m, onVivo, onMasVivo }: { m: Mensaje; onVivo: () => void; onMasVivo: () => void }) {
-  const cat = m.catalogo ?? [];
+/** Filtros rápidos por sentido de la decisión y por sala sobre una lista de resultados. */
+function Filtros({ items, valor, onCambio }: { items: Providencia[]; valor: string; onCambio: (v: string) => void }) {
+  const opciones = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const p of items) {
+      const s = sentido(p.decision, p.resuelve)?.etiqueta;
+      if (s) c.set(`d:${s}`, (c.get(`d:${s}`) ?? 0) + 1);
+      c.set(`s:${capital(p.sala)}`, (c.get(`s:${capital(p.sala)}`) ?? 0) + 1);
+    }
+    return [...c.entries()].filter(([, n]) => n < items.length || items.length < 3).sort((a, b) => b[1] - a[1]);
+  }, [items]);
+  if (opciones.length < 2) return null;
+  return (
+    <div className="filtros" role="group" aria-label="Filtrar resultados">
+      {opciones.map(([k, n]) => (
+        <button key={k} className={`filtro${valor === k ? " activo" : ""}`} aria-pressed={valor === k} onClick={() => onCambio(valor === k ? "" : k)}>
+          {k.slice(2)} <span>{n}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const pasaFiltro = (p: Providencia, f: string) =>
+  !f || (f.startsWith("d:") ? sentido(p.decision, p.resuelve)?.etiqueta === f.slice(2) : capital(p.sala) === f.slice(2));
+
+function RespuestaBot({ m, onVivo, onMasVivo, onAbrir }: { m: Mensaje; onVivo: () => void; onMasVivo: () => void; onAbrir: Abrir }) {
+  const [filtro, setFiltro] = useState("");
+  const todos = m.catalogo ?? [];
+  const cat = useMemo(() => todos.filter((p) => pasaFiltro(p, filtro)), [todos, filtro]);
   const v = m.vivo;
+  const terminos = m.terminos ?? [];
   return (
     <div className="bot">
       <p className="bot-texto">{m.texto}</p>
       {m.interp && describir(m.interp) && <p className="bot-filtros">Entendí: {describir(m.interp)}</p>}
 
-      {cat.length > 0 && (
+      {todos.length > 0 && (
         <section className="bloque">
           <div className="bloque-cab">
             <h3>
@@ -215,7 +212,8 @@ function RespuestaBot({ m, onVivo, onMasVivo }: { m: Mensaje; onVivo: () => void
               Descargar CSV
             </button>
           </div>
-          <Lista items={cat} />
+          {todos.length > 2 && <Filtros items={todos} valor={filtro} onCambio={setFiltro} />}
+          <Lista key={filtro} items={cat} terminos={terminos} onAbrir={onAbrir} />
         </section>
       )}
 
@@ -244,7 +242,7 @@ function RespuestaBot({ m, onVivo, onMasVivo }: { m: Mensaje; onVivo: () => void
               {v.error} <button className="btn-texto" onClick={onVivo}>Reintentar</button>
             </p>
           )}
-          {!!v.resultados?.length && <Lista items={v.resultados} paso={8} />}
+          {!!v.resultados?.length && <Lista items={v.resultados} paso={8} terminos={terminos} onAbrir={onAbrir} />}
           {v.estado !== "error" && !!v.resultados?.length && v.resultados.length < (v.total ?? 0) && (
             <button className="btn-texto" disabled={v.estado === "cargando"} onClick={onMasVivo}>
               {v.estado === "cargando" ? "Cargando…" : "Traer 20 más de la Corte"}
@@ -257,6 +255,11 @@ function RespuestaBot({ m, onVivo, onMasVivo }: { m: Mensaje; onVivo: () => void
   );
 }
 
+// Palabras de la pregunta útiles para resaltar (sin filtros como sala, tipo o "novedades").
+const FILTROS = /^(novedad\w*|nuev\w*|recient\w*|ultim\w*|desde|hasta|civil|laboral|penal|plena|casacion|autos?|desacatos?|primera|segunda|instancia|providencias?|sobre|epsi|indigenas?)$/;
+const terminosConsulta = (t: string) =>
+  /^[a-z]{2,4}\d{2,6}-\d{4}$/i.test(t.trim()) ? [] : terminosDe(t).filter((w) => !FILTROS.test(w));
+
 export default function Pagina() {
   const [cat, setCat] = useState<Catalogo | null>(null);
   const [errorCat, setErrorCat] = useState("");
@@ -265,6 +268,33 @@ export default function Pagina() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const finRef = useRef<HTMLDivElement>(null);
   const idRef = useRef(1);
+  const [lector, setLector] = useState<{ p: Providencia; terminos: string[] } | null>(null);
+
+  const abrir = useCallback<Abrir>((p, terminos) => {
+    const ts = terminos.length ? terminos : [...new Set((p.terminos ?? []).map((t) => t.toLowerCase()))];
+    setLector({ p, terminos: ts });
+    const u = new URL(window.location.href);
+    u.searchParams.set("leer", p.numerador);
+    window.history.replaceState(null, "", u);
+  }, []);
+
+  const cerrar = useCallback(() => {
+    setLector(null);
+    const u = new URL(window.location.href);
+    u.searchParams.delete("leer");
+    u.searchParams.delete("q");
+    window.history.replaceState(null, "", u);
+  }, []);
+
+  // Enlace directo: ?leer=STL17164-2026&q=palabras
+  useEffect(() => {
+    if (!cat) return;
+    const u = new URL(window.location.href);
+    const num = u.searchParams.get("leer");
+    if (!num) return;
+    const p = cat.providencias.find((x) => x.numerador.toLowerCase() === num.toLowerCase());
+    if (p) abrir(p, terminosDe(u.searchParams.get("q") ?? ""));
+  }, [cat, abrir]);
 
   useEffect(() => {
     fetch("/epsi.json")
@@ -360,7 +390,7 @@ export default function Pagina() {
     setMensajes((prev) => [
       ...prev,
       { id: idYo, de: "yo", texto: t },
-      { id: idBot, de: "bot", texto: respuesta, interp: i, catalogo: enCat, consultaVivo: q },
+      { id: idBot, de: "bot", texto: respuesta, interp: i, catalogo: enCat, consultaVivo: q, terminos: terminosConsulta(t) },
     ]);
     if (autoVivo) pedirVivo(idBot, q, i);
     requestAnimationFrame(() => document.getElementById(`m-${idYo}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -438,11 +468,13 @@ export default function Pagina() {
               m={m}
               onVivo={() => m.interp && pedirVivo(m.id, m.consultaVivo ?? "", m.interp)}
               onMasVivo={() => m.interp && pedirVivo(m.id, m.consultaVivo ?? "", m.interp, (m.vivo?.pagina ?? 1) + 1)}
+              onAbrir={abrir}
             />
           ),
         )}
         <div ref={finRef} />
       </main>
+      {lector && <Lector key={lector.p.ubicacion} p={lector.p} terminosIniciales={lector.terminos} onCerrar={cerrar} />}
 
       <div className="redactor">
         {mensajes.length === 0 && (
