@@ -1,7 +1,7 @@
 {
- "actualizado": "2026-12-01T00:03:17.580Z",
+ "actualizado": "2026-12-08T00:29:59.854Z",
  "fuente": "https://ojeador.cortesuprema.gov.co/",
- "total": 254,
+ "total": 255,
  "conteos_por_termino": {
   "EPSI": 34,
   "EPS indígena": 33,
@@ -9,7 +9,7 @@
   "EPS-S indígena": 0,
   "entidad promotora de salud indígena": 5,
   "entidades promotoras de salud indígenas": 1,
-  "Dusakawi": 16,
+  "Dusakawi": 17,
   "Anas Wayuu": 9,
   "Anaswayuu": 1,
   "Mallamas": 41,
@@ -32,6 +32,37 @@
   "enfoque diferencial étnico": 30
  },
  "providencias": [
+  {
+   "id": "1175347",
+   "numerador": "STP23076-2026",
+   "fecha": "2026-11-12",
+   "sala": "PENAL",
+   "tipo": "SENTENCIA TUTELA",
+   "clase": "ACCIÓN DE TUTELA - SEGUNDA INSTANCIA",
+   "ponente": "GERSON CHAVERRA CASTRO",
+   "tema": "ACCIÓN DE TUTELA CONTRA PROVIDENCIA JUDICIAL>>DERECHO AL DEBIDO PROCESO>>ACCIÓN DE TUTELA>>ACCIÓN DE TUTELA COMO MECANISMO TRANSITORIO",
+   "cui": "11001020500020260222301",
+   "ubicacion": "SALAS/TUTELAS/PENA/2026/Dr. Gerson Chaverra Castro/Sentencia/STP23076-2026.docx",
+   "fragmento": "…Alegó la configuración de los defectos sustantivo, procedimental y desconocimiento de precedente judicial. Sostuvo que el Tribunal interpretó incorrectamente la naturaleza jurídica del ente demandado, lo que la privó al acceso a la administración de justicia, incurriendo en indistintas vías de hecho. De igual modo, cuestionó el desconocimiento del precedente judicial relativo a las materias que conoce la jurisdicción ordinaria laboral y la contenciosa administrativa, para lo cual citó decisiones de la Corte Constitucional que, en su criterio, resolvieron casos similares al suyo, definiendo que la competencia recaía en la jurisdicción ordinaria laboral. En consecuencia, solicitó dejar sin efectos los autos de 5 de junio y 22 de julio de 2026, y ordenar a la Sala de Decisión Civil-Familia-Laboral del Tribunal Superior de Riohacha que «profiera una nueva providencia en la cual resuelva la cuestión de jurisdicción y competencia respetando los parámetros constitucionales establecidos en la sentencia de tutela y, particularmente examine de manera integral la naturaleza jurídica de DUSAKAWI EPS-I, la naturaleza del vínculo de la accionante y el precedente constitucional». Como medida provisional, solicitó suspender cualquier actuación de reparto, remisión o trámite ante la Jurisdicción de lo Contencioso Administrativo, hasta tanto fuera resuelta la tutela.…",
+   "decision": "",
+   "resuelve": "",
+   "normas": [
+    "el artículo 139 del Código General del Proceso",
+    "Decreto 1069 de 2015",
+    "Decreto 333 de 2021",
+    "Decreto 2591 de 1991",
+    "artículo 6° del Decreto 2591 de 1991",
+    "el artículo 32 del Decreto 2591 de 1991"
+   ],
+   "origen": "texto_providencia",
+   "categorias": [
+    "Dusakawi"
+   ],
+   "terminos": [
+    "Dusakawi"
+   ],
+   "agregado": "2026-12-08"
+  },
   {
    "id": "1173147",
    "numerador": "STC21970-2026",
